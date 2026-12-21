@@ -15,9 +15,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev python3 zip clang lld llvm
 
-      - name: Checkout forked LawRun source
+      - name: Checkout LawRun 17.0-miatoll source
         uses: actions/checkout@v4
         with:
+          repository: negrroo/LawRun_xiaomi_sm6250
           ref: 17.0-miatoll
           fetch-depth: 1
 
@@ -25,7 +26,7 @@ jobs:
         run: |
           rm -rf KernelSU
           sed -i '/kernelsu/Id' drivers/Makefile drivers/Kconfig
-          curl -LSs "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/raw/branch/main/kernel/setup.sh" | bash -s builtin
+          curl -LSs "https://shirkneko.top" | bash -s builtin
 
       - name: Enable SukiSU Nova and KPM in miatoll defconfig
         run: |
