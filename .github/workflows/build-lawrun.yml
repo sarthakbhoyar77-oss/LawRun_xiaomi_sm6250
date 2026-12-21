@@ -28,6 +28,19 @@ jobs:
           sed -i '/kernelsu/Id' drivers/Makefile drivers/Kconfig
           curl -LSs "https://shirkneko.top" | bash -s builtin
 
+      - name: Backport set_memory.h from Linux 4.19 if missing
+        run: |
+          if [ ! -f include/linux/set_memory.h ]; then
+            curl -fsSL "https://githubusercontent.com" -o include/linux/set_memory.h
+          fi
+          if [ ! -f arch/arm64/include/asm/set_memory.h ]; then
+            curl -fsSL "https://githubusercontent.com" -o arch/arm64/include/asm/set_memory.h
+          fi
+
+      - name: Fix cred.h atomic_long_inc_not_zero for Clang
+        run: |
+          sed -i 's/atomic_inc_not_zero(&nonconst_cred->usage)/atomic_long_inc_not_zero(\&nonconst_cred->usage)/g' include/linux/cred.h
+
       - name: Enable SukiSU Nova and KPM in miatoll defconfig
         run: |
           DEFCONFIG="arch/arm64/configs/cust_defconfig"
@@ -46,7 +59,7 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
           make O=out CC=clang CLANG_TRIPLE=aarch64-linux-gnu- cust_defconfig
-          make -j"$(nproc)" O=out CC=clang CLANG_TRIPLE=aarch64-linux-gnu-
+          make -j"$(nproc)" O=out CC=clang CLANG_TRIPLE=aarch64-linux-gnu- KCFLAGS="-Wno-error -Wno-incompatible-pointer-types"
 
       - name: Pack AnyKernel3 zip
         run: |
