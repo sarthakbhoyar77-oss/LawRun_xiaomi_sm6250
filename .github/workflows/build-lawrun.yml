@@ -25,7 +25,7 @@ jobs:
         run: |
           rm -rf KernelSU
           sed -i '/kernelsu/Id' drivers/Makefile drivers/Kconfig
-          curl -LSs "https://shirkneko.top" | bash -s builtin
+          curl -LSs "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/raw/branch/main/kernel/setup.sh" | bash -s builtin
 
       - name: Enable SukiSU Nova and KPM in miatoll defconfig
         run: |
