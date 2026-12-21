@@ -13,7 +13,7 @@ jobs:
       - name: Install build packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev python3 zip clang lld llvm
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev python3 zip clang lld llvm gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
 
       - name: Checkout LawRun 17.0-miatoll source
         uses: actions/checkout@v4
@@ -30,28 +30,7 @@ jobs:
 
       - name: Enable SukiSU Nova and KPM in miatoll defconfig
         run: |
-          DEFCONFIG=""
-          if [ -f build.sh ]; then
-            DEFCONFIG=$(grep -oE '(vendor/)?[A-Za-z0-9_.-]*defconfig' build.sh | head -n 1 || true)
-            [ -n "$DEFCONFIG" ] && [ -f "arch/arm64/configs/$DEFCONFIG" ] && DEFCONFIG="arch/arm64/configs/$DEFCONFIG" || DEFCONFIG=""
-          fi
-          if [ -z "$DEFCONFIG" ]; then
-            DEFCONFIG=$(find arch/arm64/configs -type f \( \
-              -name "*miatoll*defconfig" -o \
-              -name "*curtana*defconfig" -o \
-              -name "*joyeuse*defconfig" -o \
-              -name "*excalibur*defconfig" -o \
-              -name "*gram*defconfig" -o \
-              -name "*atoll*defconfig" -o \
-              -name "*sm6250*defconfig" -o \
-              -name "*cust*defconfig" \
-            \) | head -n 1)
-          fi
-          if [ -z "$DEFCONFIG" ]; then
-            echo "Available defconfigs:"
-            find arch/arm64/configs -maxdepth 2 -type f | sort
-            exit 1
-          fi
+          DEFCONFIG="arch/arm64/configs/cust_defconfig"
           echo "Using defconfig: $DEFCONFIG"
           cat << 'EOF' >> "$DEFCONFIG"
           CONFIG_KSU=y
@@ -59,13 +38,15 @@ jobs:
           CONFIG_KALLSYMS=y
           CONFIG_KALLSYMS_ALL=y
           EOF
-          echo "DEFCONFIG_REL=${DEFCONFIG#arch/arm64/configs/}" >> "$GITHUB_ENV"
 
       - name: Compile kernel
         run: |
           export ARCH=arm64
-          make O=out CC=clang LLVM=1 LLVM_IAS=1 "$DEFCONFIG_REL"
-          make -j"$(nproc)" O=out CC=clang LLVM=1 LLVM_IAS=1
+          export SUBARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          make O=out CC=clang CLANG_TRIPLE=aarch64-linux-gnu- cust_defconfig
+          make -j"$(nproc)" O=out CC=clang CLANG_TRIPLE=aarch64-linux-gnu-
 
       - name: Pack AnyKernel3 zip
         run: |
