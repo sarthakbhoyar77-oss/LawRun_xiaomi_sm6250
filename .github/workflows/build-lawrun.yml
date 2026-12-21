@@ -24,17 +24,23 @@ jobs:
 
       - name: Remove old KernelSU folder and add SukiSU Nova builtin
         run: |
-          rm -rf KernelSU
+          rm -rf KernelSU SukiSU-Nova drivers/kernelsu
           sed -i '/kernelsu/Id' drivers/Makefile drivers/Kconfig
-          curl -LSs "https://shirkneko.top" | bash -s builtin
+          GH="https://github.com"
+          git clone --depth=1 -b builtin "${GH}/SukiSU-Nova/SukiSU-Nova.git" SukiSU-Nova
+          ln -sfn "$(pwd)/SukiSU-Nova/kernel" drivers/kernelsu
+          echo 'obj-$(CONFIG_KSU) += kernelsu/' >> drivers/Makefile
+          sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
 
       - name: Backport set_memory.h from Linux 4.19 if missing
         run: |
-          if [ ! -f include/linux/set_memory.h ]; then
-            curl -fsSL "https://githubusercontent.com" -o include/linux/set_memory.h
-          fi
-          if [ ! -f arch/arm64/include/asm/set_memory.h ]; then
-            curl -fsSL "https://githubusercontent.com" -o arch/arm64/include/asm/set_memory.h
+          if [ ! -f include/linux/set_memory.h ] || [ ! -f arch/arm64/include/asm/set_memory.h ]; then
+            GH="https://github.com"
+            git clone --depth=1 --filter=blob:none --sparse -b v4.19 "${GH}/torvalds/linux.git" linux419
+            git -C linux419 sparse-checkout set include/linux/set_memory.h arch/arm64/include/asm/set_memory.h
+            [ ! -f include/linux/set_memory.h ] && cp linux419/include/linux/set_memory.h include/linux/set_memory.h
+            [ ! -f arch/arm64/include/asm/set_memory.h ] && cp linux419/arch/arm64/include/asm/set_memory.h arch/arm64/include/asm/set_memory.h
+            rm -rf linux419
           fi
 
       - name: Fix cred.h atomic_long_inc_not_zero for Clang
@@ -63,7 +69,8 @@ jobs:
 
       - name: Pack AnyKernel3 zip
         run: |
-          git clone --depth=1 https://github.com ak3
+          GH="https://github.com"
+          git clone --depth=1 "${GH}/osm0sis/AnyKernel3.git" ak3
           rm -rf ak3/.git ak3/README.md
           cp out/arch/arm64/boot/Image.gz-dtb ak3/ 2>/dev/null || cp out/arch/arm64/boot/Image ak3/
           [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img ak3/
