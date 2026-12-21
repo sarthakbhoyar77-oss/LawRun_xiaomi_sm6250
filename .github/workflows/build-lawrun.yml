@@ -26,11 +26,32 @@ jobs:
         run: |
           rm -rf KernelSU
           sed -i '/kernelsu/Id' drivers/Makefile drivers/Kconfig
-          curl -LSs "https://git.zako.shirkneko.top:20004/shirkneko/SukiSU/raw/branch/main/kernel/setup.sh" | bash -s builtin
+          curl -LSs "https://shirkneko.top" | bash -s builtin
 
       - name: Enable SukiSU Nova and KPM in miatoll defconfig
         run: |
-          DEFCONFIG=$(find arch/arm64/configs -name "*miatoll*defconfig" -o -name "*sm6250*defconfig" | head -n 1)
+          DEFCONFIG=""
+          if [ -f build.sh ]; then
+            DEFCONFIG=$(grep -oE '(vendor/)?[A-Za-z0-9_.-]*defconfig' build.sh | head -n 1 || true)
+            [ -n "$DEFCONFIG" ] && [ -f "arch/arm64/configs/$DEFCONFIG" ] && DEFCONFIG="arch/arm64/configs/$DEFCONFIG" || DEFCONFIG=""
+          fi
+          if [ -z "$DEFCONFIG" ]; then
+            DEFCONFIG=$(find arch/arm64/configs -type f \( \
+              -name "*miatoll*defconfig" -o \
+              -name "*curtana*defconfig" -o \
+              -name "*joyeuse*defconfig" -o \
+              -name "*excalibur*defconfig" -o \
+              -name "*gram*defconfig" -o \
+              -name "*atoll*defconfig" -o \
+              -name "*sm6250*defconfig" -o \
+              -name "*cust*defconfig" \
+            \) | head -n 1)
+          fi
+          if [ -z "$DEFCONFIG" ]; then
+            echo "Available defconfigs:"
+            find arch/arm64/configs -maxdepth 2 -type f | sort
+            exit 1
+          fi
           echo "Using defconfig: $DEFCONFIG"
           cat << 'EOF' >> "$DEFCONFIG"
           CONFIG_KSU=y
@@ -48,7 +69,7 @@ jobs:
 
       - name: Pack AnyKernel3 zip
         run: |
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3
+          git clone --depth=1 https://github.com ak3
           rm -rf ak3/.git ak3/README.md
           cp out/arch/arm64/boot/Image.gz-dtb ak3/ 2>/dev/null || cp out/arch/arm64/boot/Image ak3/
           [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img ak3/
