@@ -1,0 +1,60 @@
+name: Build LawRun 17.0 SukiSU Nova + KPM
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install build packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex git libssl-dev python3 zip clang lld llvm
+
+      - name: Checkout forked LawRun source
+        uses: actions/checkout@v4
+        with:
+          ref: 17.0-miatoll
+          fetch-depth: 1
+
+      - name: Remove old KernelSU folder and add SukiSU Nova builtin
+        run: |
+          rm -rf KernelSU
+          sed -i '/kernelsu/Id' drivers/Makefile drivers/Kconfig
+          curl -LSs "https://shirkneko.top" | bash -s builtin
+
+      - name: Enable SukiSU Nova and KPM in miatoll defconfig
+        run: |
+          DEFCONFIG=$(find arch/arm64/configs -name "*miatoll*defconfig" -o -name "*sm6250*defconfig" | head -n 1)
+          echo "Using defconfig: $DEFCONFIG"
+          cat << 'EOF' >> "$DEFCONFIG"
+          CONFIG_KSU=y
+          CONFIG_KPM=y
+          CONFIG_KALLSYMS=y
+          CONFIG_KALLSYMS_ALL=y
+          EOF
+          echo "DEFCONFIG_REL=${DEFCONFIG#arch/arm64/configs/}" >> "$GITHUB_ENV"
+
+      - name: Compile kernel
+        run: |
+          export ARCH=arm64
+          make O=out CC=clang LLVM=1 LLVM_IAS=1 "$DEFCONFIG_REL"
+          make -j"$(nproc)" O=out CC=clang LLVM=1 LLVM_IAS=1
+
+      - name: Pack AnyKernel3 zip
+        run: |
+          git clone --depth=1 https://github.com ak3
+          rm -rf ak3/.git ak3/README.md
+          cp out/arch/arm64/boot/Image.gz-dtb ak3/ 2>/dev/null || cp out/arch/arm64/boot/Image ak3/
+          [ -f out/arch/arm64/boot/dtbo.img ] && cp out/arch/arm64/boot/dtbo.img ak3/
+          cd ak3 && zip -r9 ../LawRun-17.0-miatoll-SukiSU-KPM.zip .
+
+      - name: Upload built zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: LawRun-17.0-miatoll-SukiSU-KPM
+          path: LawRun-17.0-miatoll-SukiSU-KPM.zip
